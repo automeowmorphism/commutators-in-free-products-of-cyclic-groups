@@ -1,0 +1,365 @@
+\documentclass[11pt]{amsart}
+\usepackage{amssymb}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{newunicodechar}
+\newunicodechar{⁅}{\ensuremath{[\mkern-5mu\mathord{\text{-}}}}
+\newunicodechar{⁆}{\ensuremath{\mathord{\text{-}}\mkern-5mu]}}
+\newunicodechar{⧸}{\ensuremath{/}}\newunicodechar{∀}{\ensuremath{\forall}}\newunicodechar{∃}{\ensuremath{\exists}}
+\newunicodechar{→}{\ensuremath{\to}}\newunicodechar{ι}{\ensuremath{\iota}}
+\usepackage{microtype,enumitem,fancyvrb}
+\usepackage[margin=1.1in]{geometry}
+\usepackage[hidelinks,pdfauthor={}]{hyperref}
+\newtheorem{maintheorem}{Theorem}
+\renewcommand{\themaintheorem}{\Alph{maintheorem}}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\setlist[enumerate,1]{label=\textup{(\roman*)},leftmargin=2.2em}
+\numberwithin{equation}{section}
+
+\newcommand{\Z}{\mathbb Z}
+\newcommand{\SL}{\mathrm{SL}_2}
+\newcommand{\PSL}{\mathrm{PSL}_2}
+\newcommand{\GL}{\mathrm{GL}_2}
+\newcommand{\gen}[1]{\langle #1\rangle}
+\DeclareMathOperator{\tr}{tr}
+\newcommand{\tg}{\tilde g}
+\newcommand{\lean}[1]{\texttt{#1}}
+\newcommand{\papertitle}{Commutators in free products of cyclic groups are detected by finite quotients}
+\hypersetup{pdftitle={\papertitle}}
+
+\begin{document}
+\title[Commutators in free products of cyclic groups]{\papertitle}
+\pdfstringdefDisableCommands{\def\SL{SL2}}
+\thanks{GPT-6.3 Astra, an AI model of OpenAI, found the proof and wrote the formal statement. The form of the reduction in Section~\ref{sec:reduction} was suggested by Claude, an AI model of Anthropic. Claude Opus 5.5 worked it out and wrote the formal proof in Lean. Claude Opus 5.6 wrote this text. The proof of the main theorem has been checked in Lean.}
+\date{December 2026}
+\subjclass[2020]{Primary 20E06; Secondary 20E26, 20F12, 68V20}
+\keywords{commutator, free product, cyclic group, finite quotient, profinite completion, Lean}
+
+\begin{abstract}
+Let $G$ be a free product of cyclic groups, with any number of factors, each finite or infinite. We prove that an element of $G$ whose image in every finite quotient of $G$ is a commutator is itself a commutator. This answers a question of C.~Meiri from 2023. The theorem was known for free groups, by work of A.~Khelif, and for the modular group $\PSL(\Z)$, by work of A.~Ghosh, C.~Meiri and P.~Sarnak (\href{https://arxiv.org/abs/2110.11030}{arXiv:2110.11030}). According to Meiri, their work covers all free products of cyclic groups of orders $2$, $3$ or $\infty$. We reduce to a free product of two cyclic groups, and then compute traces in a family of two-dimensional representations over a finite field. The theorem has been formalized in Lean~4 with only mathlib as a dependency.
+\end{abstract}
+\maketitle
+
+\section{Introduction}
+
+We write $[x,y]=xyx^{-1}y^{-1}$, and call an element of a group a \emph{commutator} if it has this form. The image of a commutator in a quotient is a commutator. In the other direction, one can ask whether finite quotients suffice to recognize commutators. Meiri asked this for free products of cyclic groups in the problem list of a workshop on profinite rigidity in Madrid \cite[Problem~36]{ICMAT}:
+\begin{quote}
+Let $G$ be a free product of cyclic groups. Let $g$ be an element which is a $1$-commutator (i.e., of the form $xyx^{-1}y^{-1}$) in any finite quotient of $G$. Is $g$ a $1$-commutator in $G$?
+\end{quote}
+The answer is yes.
+
+\begin{maintheorem}\label{main}
+Let $G$ be a free product of cyclic groups, with any number of factors, each finite or infinite. If the image of $g\in G$ in every finite quotient of $G$ is a commutator, then $g$ is a commutator in $G$.
+\end{maintheorem}
+
+In other words, the set of commutators is closed in the profinite topology of $G$. Indeed, if $g$ is not a commutator, then there is a normal subgroup $N$ of finite index such that $gN$ is not a commutator in $G/N$, and the coset $gN$ contains no commutators.
+
+\subsection*{Earlier work}
+Khelif \cite{Khe} proved the theorem for free groups. Ghosh, Meiri and Sarnak \cite[Theorem~2.4]{GMS} proved it for $\PSL(\Z)$, which is a free product of cyclic groups of orders $2$ and $3$, and deduced it for $\SL(\Z)$. According to Meiri's comment in \cite{ICMAT}, their work generalizes Khelif's result to free products of cyclic groups of orders $2$, $3$ or $\infty$. Meiri adds that the proof breaks down when the factors are finite cyclic groups of higher order. Ghosh, Meiri and Sarnak write that they do not know how to treat a general free product of two cyclic groups \cite[Remark~2.7(3)]{GMS}. The case of two finite cyclic factors is also mentioned as open in an earlier problem list \cite[Problem~5]{Banff}, whose main question concerns $\SL$ over rings of $S$-integers.
+
+The conclusion fails for some related groups. For primes $p\equiv\pm1\pmod 5$, the group $\SL(\Z[1/p])$ contains elements that are commutators in every finite quotient but not in the group \cite{GMS}. For surface groups, Wu \cite{Wu} studies a variant in which only the congruence quotients of a fixed representation are allowed. Meiri's comment also raises the corresponding question for other words in free groups, which we do not address.
+
+\subsection*{Outline of the proof}
+The strategy is that of Ghosh, Meiri and Sarnak, who follow Khelif's argument: reduce to two cyclic factors and to elements that are commutators of generating pairs in all finite quotients, and then use traces. Both steps are carried out differently here.
+
+The first step replaces $G$ by a free product $J$ of finitely many cyclic groups, and $g$ by an element $\tg\in J$ whose image in every finite quotient of $J$ is the commutator of a pair that \emph{generates} the quotient. The corresponding step in \cite{GMS} uses actions on trees and the Kurosh subgroup theorem, and the authors note that a statement similar to the conclusion of their first step holds in every free product of finitely many cyclic groups. We use instead a homomorphism $\theta\colon J\to G$ with $\theta(\tg)=g$. By compactness, solutions of $g=[x,y]$ in the finite quotients of $G$ can be chosen compatibly. For every normal subgroup $N$ of finite index in $G$, the solution in $G/N$ generates a subgroup of $G/N$. Let $H_N$ be its preimage in $G$. We construct $\theta$ with image in $K=\bigcap_NH_N$ in such a way that every homomorphism from $J$ to a finite group extends along $\theta$ to one of the $H_N$. For this we use an explicit action of $G$ (Proposition~\ref{reduction}). A dimension count with affine maps then shows that $J$ has at most two non-trivial factors (Lemma~\ref{two}).
+
+The second step treats $J=\gen a*\gen b$ and $\tg\neq1$. Up to conjugation, $\tg=x_1y_1\cdots x_ky_k$ with non-trivial $x_l\in\gen a$ and $y_l\in\gen b$. There is a family of representations $\rho_t\colon J\to\GL(L)$ over a finite field $L$, chosen according to $\tg$ and with parameter $t$, that is reducible over an algebraic closure of $L$ only for $t\in\{0,1\}$. We may enlarge $L$ so that the polynomial $f(t)=\tr\rho_t(\tg)-2$ splits into linear factors. For invertible $2\times2$ matrices $X$ and $Y$, the trace of $[X,Y]$ is $2$ exactly when $X$ and $Y$ have a common eigenvector over an algebraic closure. Since $\rho_t(\tg)$ is the commutator of a generating pair of the image, the only possible roots of $f$ are $0$ and $1$. We show that $0$ and $1$ are at most simple roots, and that $f$ has degree $k$. Hence $k\le2$. Since the projections of $\tg$ to $\gen a$ and $\gen b$ are trivial, it follows that $\tg$ is conjugate to $[a^i,b^j]$ for some $i$ and $j$ (Theorem~\ref{ranktwo}).
+
+\subsection*{Formalization}
+Theorem~\ref{main} has been proved in Lean~4, without any hypothesis taken from the literature. The proof below follows the formal one up to small changes in presentation, and Section~\ref{sec:lean} describes the formal statement. The remarks on earlier work and on the profinite topology in this introduction are not part of the formalization.
+
+\section{Commutators of generating pairs}
+
+\begin{definition}
+Let $J$ be a group. We say that $w\in J$ is a \emph{generating commutator in every finite quotient} if for every normal subgroup $N$ of finite index in $J$ there are $x,y\in J/N$ with $wN=[x,y]$ and $\gen{x,y}=J/N$.
+\end{definition}
+
+This property is invariant under conjugation in $J$ and under isomorphisms.
+
+\begin{lemma}\label{basic}
+Let $w\in J$ be a generating commutator in every finite quotient.
+\begin{enumerate}
+\item If $\rho\colon J\to H$ is a homomorphism to a finite group, then there are $X,Y\in H$ with $\rho(w)=[X,Y]$ and $\gen{X,Y}=\rho(J)$.
+\item If $\delta\colon J\to M$ is a homomorphism to a finite abelian group, then $\delta(w)=1$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+For (i), apply the definition to $N=\ker\rho$ and use the isomorphism $J/N\cong\rho(J)$. Part (ii) follows from (i), since commutators in $M$ are trivial.
+\end{proof}
+
+We will need characters with values in one finite field.
+
+\begin{lemma}\label{characters}
+Let $C_1,\dots,C_r$ be cyclic groups, and let $S_i\subset C_i$ be finite sets of non-trivial elements. There are a finite field $L$ and homomorphisms $\chi_i\colon C_i\to L^\times$ such that $\chi_i(z)\ne1$ for all $i$ and all $z\in S_i$.
+\end{lemma}
+\begin{proof}
+Let $a_i$ generate $C_i$. If $C_i$ is finite, let $n_i$ be its order. If $C_i$ is infinite, let $n_i$ be a positive integer larger than $|m|$ for all $m$ with $a_i^m\in S_i$. In both cases $n_i\nmid m$ whenever $a_i^m\in S_i$. Choose a prime $p$ that divides none of the $n_i$, and a power $q$ of $p$ with $q\equiv1$ modulo $n_1\cdots n_r$. The multiplicative group of the field $L$ with $q$ elements is cyclic of order $q-1$, so it has an element $r_i$ of order $n_i$. The homomorphism $\chi_i$ with $\chi_i(a_i)=r_i$ is well defined and has the required property.
+\end{proof}
+
+\section{Two factors}\label{sec:two}
+
+In this section $J=\gen a*\gen b$, where $a$ and $b$ have finite or infinite order.
+
+\begin{theorem}\label{ranktwo}
+Let $w\in J$ be a generating commutator in every finite quotient, and let $w\neq1$. Then $w$ is conjugate in $J$ to $[a^i,b^j]$ for some integers $i$ and $j$.
+\end{theorem}
+
+\subsection{The trace criterion}
+
+\begin{lemma}\label{trace}
+Let $K$ be a field and $X,Y\in\GL(K)$. Then $\tr[X,Y]=2$ if and only if $X$ and $Y$ have a common eigenvector over an algebraic closure of $K$.
+\end{lemma}
+\begin{proof}
+We may assume that $K$ is algebraically closed. Let $C=XY-YX$. A $2\times2$ matrix $Z$ of determinant $1$ satisfies $\det(Z-1)=2-\tr Z$. Since $[X,Y]-1=CX^{-1}Y^{-1}$, it follows that $\tr[X,Y]=2$ if and only if $\det C=0$. A common eigenvector of $X$ and $Y$ is killed by $C$, so its existence implies $\det C=0$.
+
+Conversely, let $\det C=0$. Suppose first that $C\ne0$, and let $v\neq0$ be a vector with $Cv=0$. By the Cayley--Hamilton theorem,
+\[
+XC+CX=X^2Y-YX^2=\tr(X)\,C,\qquad YC+CY=XY^2-Y^2X=\tr(Y)\,C.
+\]
+Hence $CXv=0$ and $CYv=0$. The kernel of $C$ is the line spanned by $v$, so $v$ is an eigenvector of $X$ and of $Y$. Now suppose that $C=0$. Let $\mu$ be an eigenvalue of $X$. If $X$ is scalar, then every eigenvector of $Y$ is a common eigenvector. Otherwise the eigenspace of $X$ for $\mu$ is a line. It is invariant under $Y$, since $X$ and $Y$ commute, so it is spanned by a common eigenvector.
+\end{proof}
+
+\subsection{A family of representations}
+Let $L$ be a field, and for $t\in L$ put
+\[
+E=\begin{pmatrix}1&0\\0&0\end{pmatrix},\qquad
+P_t=\begin{pmatrix}t&1\\t-t^2&1-t\end{pmatrix},\qquad
+P'_t=\begin{pmatrix}t&t-t^2\\1&1-t\end{pmatrix}.
+\]
+These matrices are idempotent. If $P$ is idempotent, then $u\mapsto1+(u-1)P$ is a homomorphism from $L^\times$ to $\GL(L)$. So two characters $\chi\colon\gen a\to L^\times$ and $\psi\colon\gen b\to L^\times$ define a representation $\rho_t\colon J\to\GL(L)$ by
+\[
+\rho_t(x)=1+(\chi(x)-1)E\quad(x\in\gen a),\qquad \rho_t(y)=1+(\psi(y)-1)P_t\quad(y\in\gen b).
+\]
+Let $\rho'_t$ be the representation that is defined in the same way with $P'_t$ in place of $P_t$.
+
+Let $k\ge1$, and let $x_l\in\gen a$ and $y_l\in\gen b$ for $1\le l\le k$. Put $\alpha_l=\chi(x_l)-1$ and $\beta_l=\psi(y_l)-1$. We regard $t$ as a variable and consider the matrices
+\[
+W=\prod_{l=1}^k(1+\alpha_lE)(1+\beta_lP_t),\qquad W'=\prod_{l=1}^k(1+\alpha_lE)(1+\beta_lP'_t)
+\]
+over $L[t]$. Their values at $\tau\in L$ are $\rho_\tau(w)$ and $\rho'_\tau(w)$ for $w=x_1y_1\cdots x_ky_k$. We number the rows and columns of $2\times2$ matrices by $1$ and $2$.
+
+\begin{lemma}\label{degree}
+The polynomial $\tr W$ has degree at most $k$, and its coefficient at $t^k$ is $\prod_{l}\alpha_l\beta_l$.
+\end{lemma}
+\begin{proof}
+Let $M$ be a product of $m\ge0$ matrices of the form $(1+\alpha E)(1+\beta P_t)$, and let $c$ be the product of the corresponding elements $\alpha\beta$. We write $[t^n]h$ for the coefficient of $h$ at $t^n$, which is $0$ for $n<0$. We claim that $M_{11}$, $M_{12}$, $M_{21}$, $M_{22}$ have degrees at most $m$, $m-1$, $m+1$, $m$, respectively, and that
+\begin{equation}\label{top}
+[t^m]M_{11}+[t^{m+1}]M_{21}=c,\qquad [t^{m-1}]M_{12}+[t^m]M_{22}=c.
+\end{equation}
+For $m=0$ this holds with $c=1$. For the induction step, let
+\[
+\widetilde M=(1+\alpha E)(1+\beta P_t)M=\begin{pmatrix}(1+\alpha)(1+\beta t)&(1+\alpha)\beta\\ \beta t-\beta t^2&1+\beta-\beta t\end{pmatrix}M .
+\]
+The degree bounds for $\widetilde M$ follow from those for $M$, and by \eqref{top} we get
+\begin{align*}
+[t^{m+1}]\widetilde M_{11}&=(1+\alpha)\beta c, & [t^{m+2}]\widetilde M_{21}&=-\beta c,\\
+[t^{m}]\widetilde M_{12}&=(1+\alpha)\beta c, & [t^{m+1}]\widetilde M_{22}&=-\beta c.
+\end{align*}
+Both sums in \eqref{top} for $\widetilde M$ are therefore $\alpha\beta c$, which proves the claim. Moreover, $\tr\widetilde M$ has degree at most $m+1$, and its coefficient at $t^{m+1}$ is $(1+\alpha)\beta c-\beta c=\alpha\beta c$. Since $k\ge1$, the matrix $W$ has the form $\widetilde M$ with $m=k-1$.
+\end{proof}
+
+\begin{lemma}\label{lower}
+We have $W_{21}=(t-t^2)W'_{21}$.
+\end{lemma}
+\begin{proof}
+The matrix $R=\operatorname{diag}(1,t-t^2)$ satisfies $RE=ER$ and $RP'_t=P_tR$. Hence $RW'=WR$, and we compare the entries in the second row and first column.
+\end{proof}
+
+\begin{proposition}\label{length}
+Let $w=x_1y_1\cdots x_ky_k$ with $k\ge1$ and non-trivial elements $x_l\in\gen a$ and $y_l\in\gen b$. If $w$ is a generating commutator in every finite quotient, then $k\le2$.
+\end{proposition}
+\begin{proof}
+By Lemma~\ref{characters} there are a finite field $L$ and characters $\chi$ and $\psi$ of $\gen a$ and $\gen b$ with $\alpha_l\ne0$ and $\beta_l\neq0$ for all $l$. Let $f=\tr W-2$. After replacing $L$ by a finite extension we may assume that $f$ splits into linear factors over $L$. By Lemma~\ref{degree}, $f$ has degree $k$.
+
+\emph{The roots of $f$ lie in $\{0,1\}$.} Let $f(\tau)=0$. By Lemma~\ref{basic}(i) there are $X,Y\in\GL(L)$ with $\rho_\tau(w)=[X,Y]$ and $\gen{X,Y}=\rho_\tau(J)$. Since $\tr[X,Y]=2$, the matrices $X$ and $Y$ have a common eigenvector $v$ over an algebraic closure of $L$, by Lemma~\ref{trace}. It is an eigenvector of all elements of $\rho_\tau(J)$, and in particular of $\rho_\tau(x_1)=1+\alpha_1E$ and $\rho_\tau(y_1)=1+\beta_1P_\tau$. Since $\alpha_1\ne0$ and $\beta_1\neq0$, it is an eigenvector of $E$ and of $P_\tau$, so we may take $v$ to be one of the two standard basis vectors. The second one is not an eigenvector of $P_\tau$. The first one is an eigenvector of $P_\tau$ only if $\tau-\tau^2=0$.
+
+\emph{Values at $0$ and $1$.} Let $\tau\in\{0,1\}$. By Lemma~\ref{basic}(ii), applied to the homomorphisms from $J$ to $L^\times$ that extend $\chi$ and $\psi$ and are trivial on the other factor, we have
+\begin{equation}\label{products}
+\prod_l(1+\alpha_l)=1,\qquad\prod_l(1+\beta_l)=1.
+\end{equation}
+The matrix $P_\tau$ is upper triangular with diagonal entries $\tau$ and $1-\tau$, one of which is $0$ and the other $1$. So $W(\tau)$ is upper triangular, and by \eqref{products} its diagonal entries are $1$. We claim that $W_{12}(\tau)\neq0$. Otherwise $\rho_\tau(w)=W(\tau)=1$. By Lemma~\ref{basic}(i) this is the commutator of a pair that generates $\rho_\tau(J)$, so $\rho_\tau(J)$ is abelian. But $1+\alpha_1E$ and $1+\beta_1P_\tau$ do not commute, since $(EP_\tau)_{12}=1$ and $(P_\tau E)_{12}=0$. In the same way we get $W'_{21}(\tau)\ne0$, since $P'_\tau$ is lower triangular, $(EP'_\tau)_{21}=0$ and $(P'_\tau E)_{21}=1$.
+
+\emph{The roots of $f$ are simple.} By \eqref{products} we have $\det W=\prod_l(1+\alpha_l)(1+\beta_l)=1$. Hence $\det(W-1)=2-\tr W=-f$, and with Lemma~\ref{lower} we obtain
+\[
+f=(t-t^2)\,W_{12}W'_{21}-(W_{11}-1)(W_{22}-1).
+\]
+For $\tau\in\{0,1\}$ the second product is divisible by $(t-\tau)^2$, and the first one is not. So $f$ is not divisible by $(t-\tau)^2$.
+
+Thus $f$ is a product of linear factors, its only possible roots are $0$ and $1$, and neither is a multiple root. Therefore $k=\deg f\le2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{ranktwo}]
+By cyclic reduction, $w$ is conjugate to an element of $\gen a$ or $\gen b$, or to an element $x_1y_1\cdots x_ky_k$ as in Proposition~\ref{length}. We replace $w$ by this conjugate.
+
+Every non-trivial element of a cyclic group has non-trivial image under some homomorphism to a finite abelian group, by Lemma~\ref{characters}. Together with Lemma~\ref{basic}(ii), this shows that the projections $J\to\gen a$ and $J\to\gen b$ map $w$ to $1$. Since $w\ne1$, it does not lie in $\gen a$ or $\gen b$. So $w=x_1y_1\cdots x_ky_k$ with $x_1\cdots x_k=1$ and $y_1\cdots y_k=1$. Since $x_1\neq1$, we have $k\ne1$, and Proposition~\ref{length} gives $k=2$. Then $x_2=x_1^{-1}$ and $y_2=y_1^{-1}$, so $w=[x_1,y_1]$.
+\end{proof}
+
+\section{Finitely many factors}\label{sec:finite}
+
+\begin{lemma}\label{two}
+Let $J$ be a free product of finitely many cyclic groups, and suppose that some $w\in J$ is a generating commutator in every finite quotient. Then at most two of the factors are non-trivial.
+\end{lemma}
+\begin{proof}
+Let $J_1,\dots,J_r$ be the non-trivial factors, and let $a_s$ generate $J_s$. By Lemma~\ref{characters} there are a finite field $L$ and homomorphisms $\chi_s\colon J_s\to L^\times$ with $\chi_s(a_s)\neq1$. Let $V=L^r$, with standard basis $e_1,\dots,e_r$. We let $x\in J_s$ act on $V$ by the affine map
+\[
+v\mapsto \chi_s(x)v+(1-\chi_s(x))e_s,
+\]
+which is the homothety with centre $e_s$ and ratio $\chi_s(x)$. This defines a homomorphism $\rho$ from $J$ to the finite group of affine bijections of $V$. By Lemma~\ref{basic}(i), $\rho(J)$ is generated by two elements $X$ and $Y$. The maps $v\mapsto uv+z$ with $u\in L^\times$ and $z\in V$ form a group, which contains $\rho(J)$. So $X$ and $Y$ have this form, say with translation parts $z_X$ and $z_Y$. Let $U$ be the span of $z_X$ and $z_Y$. The maps $v\mapsto uv+z$ with $u\in L^\times$ and $z\in U$ also form a group. It contains $X$ and $Y$, hence $\rho(J)$. In particular, $(1-\chi_s(a_s))e_s\in U$, and so $e_s\in U$ for every $s$. Therefore $r\le\dim U\le2$.
+\end{proof}
+
+\begin{proposition}\label{finite}
+Let $J$ be a free product of finitely many cyclic groups. If $w\in J$ is a generating commutator in every finite quotient, then $w$ is a commutator.
+\end{proposition}
+\begin{proof}
+We may assume that $w\ne1$. By Lemma~\ref{two} at most two factors are non-trivial, and trivial factors can be omitted. If there is no non-trivial factor, then $J$ is trivial. If there is exactly one, then $J$ is cyclic, and Lemmas~\ref{basic}(ii) and~\ref{characters} give $w=1$. If there are two, then $w$ is conjugate to a commutator by Theorem~\ref{ranktwo}, so it is a commutator.
+\end{proof}
+
+\section{The reduction}\label{sec:reduction}
+
+\begin{proposition}\label{reduction}
+Let $G$ be a free product of cyclic groups, let $K$ be a subgroup of $G$, and let $g\in K$. There are a free product $J$ of finitely many cyclic groups, a homomorphism $\theta\colon J\to G$ with $\theta(J)\subseteq K$, an element $\tg\in J$ with $\theta(\tg)=g$, and a finite set $T\subset G\setminus K$ with the following property. If $H$ is a subgroup of $G$ with $K\subseteq H$ and $H\cap T=\emptyset$, and $\varphi\colon J\to Q$ is a homomorphism to a group $Q$, then there is a homomorphism $\lambda\colon H\to Q$ with $\lambda\circ\theta=\varphi$.
+\end{proposition}
+
+Taking $H=K$ and $\varphi=\mathrm{id}_J$, we see that $\theta$ is injective, but we will not use this. The proof takes up the rest of this section. Let $C_i$, for $i\in I$, be the factors of $G$. Let $c_i$ generate $C_i$, and let $m_i\in\{1,2,\dots,\infty\}$ be its order. We write $g=a_1a_2\cdots a_n$, where each $a_s$ is a letter $c_i$ or $c_i^{-1}$. The index $i$ and the sign are part of the letter, even if different letters give the same element of $G$. Let $I_g\subseteq I$ be the finite set of indices that occur in this word.
+
+\subsection{A finite piece of the coset graph}
+The group $G$ acts on $G/K$ from the left. Let $q_0=K\in G/K$. The \emph{path points} are $p_s=a_{s+1}\cdots a_nq_0$ for $0\le s\le n$. Thus $p_n=q_0$ and $p_{s-1}=a_sp_s$, and $p_0=gq_0=q_0$, since $g\in K$.
+
+For $i\in I_g$ with $m_i$ finite, a \emph{retained orbit of type $i$} is an orbit of $\gen{c_i}$ on $G/K$ that contains a path point. The type is part of the data, so the same set can be a retained orbit of several types. In each retained orbit $O$ of type $i$ we choose a base point $b_O$. Let $d_O$ be the length of $O$, which divides $m_i$. The points of $O$ are $c_i^jb_O$ for $0\le j<d_O$. Let $S\subseteq G/K$ be the finite set of all path points and all points of retained orbits.
+
+An \emph{edge} is a pair $(q,i)$ with $q\in S$ and $i\in I_g$ such that one of the following holds:
+\begin{itemize}
+\item $m_i=\infty$ and $c_iq\in S$, or
+\item $m_i<\infty$, the point $q$ lies in a retained orbit $O$ of type $i$, and $c_iq\ne b_O$.
+\end{itemize}
+We think of $(q,i)$ as an edge from $q$ to $c_iq$. If $O$ is a retained orbit of type $i$, then the pair $(c_i^{d_O-1}b_O,i)$ is called the \emph{closing edge} of $O$. It leads back to $b_O$, and it is not an edge in the sense above.
+
+The graph with vertex set $S$ and these edges is connected, if we ignore the directions of the edges. Indeed, each retained orbit is connected by the edges from $c_i^jb_O$ to $c_i^{j+1}b_O$ with $0\le j<d_O-1$. If $a_s=c_i^{\pm1}$, then $p_s$ and $p_{s-1}$ are joined by an edge if $m_i=\infty$, and lie in the same retained orbit if $m_i<\infty$. So we can choose a spanning tree with root $q_0$. We define $t_q\in G$ for $q\in S$ along this tree, starting with $t_{q_0}=1$. If $q'$ is the parent of $q$, we put $t_q=c_it_{q'}$ if the tree edge between them is $(q',i)$, and $t_q=c_i^{-1}t_{q'}$ if it is $(q,i)$. Then
+\[
+t_qq_0=q\quad\text{for all }q\in S.
+\]
+
+For an edge or closing edge $e=(q,i)$ we put
+\[
+k_e=t_{c_iq}^{-1}c_it_q .
+\]
+It fixes $q_0$, so $k_e\in K$. If $e$ is an edge of the tree, then $k_e=1$. For a retained orbit $O$ of type $i$ we put $z_O=t_{b_O}^{-1}c_i^{d_O}t_{b_O}$. This element also lies in $K$, and $z_O^{m_i/d_O}=1$.
+
+\subsection{The group $J$}
+Let $J$ be the free product of the cyclic groups $\gen{k_e}$, one for each edge $e$, and $\gen{z_O}$, one for each retained orbit $O$. These are subgroups of $K$, but we take their abstract free product. There are finitely many factors, some of which may be trivial. Let $\theta\colon J\to G$ be the homomorphism that is the inclusion on each factor. Then $\theta(J)\subseteq K$.
+
+We define an element $u_{(q,i)}\in J$ for all $q\in S$ and $i\in I$. If $e$ is an edge, let $u_e$ be the generator $k_e$ of the corresponding factor. For a retained orbit $O$ of type $i$, let $\tilde z_O$ be the generator $z_O$ of the corresponding factor, and for $0\le j<d_O$ let
+\[
+\pi_{O,j}=u_{(c_i^{j-1}b_O,i)}\cdots u_{(c_ib_O,i)}u_{(b_O,i)},
+\]
+with $\pi_{O,0}=1$.
+If $e$ is the closing edge of $O$, let $u_e=\tilde z_O\,\pi_{O,d_O-1}^{-1}$. If $(q,i)$ is neither an edge nor a closing edge, let $u_{(q,i)}=1$. The product $\theta(\pi_{O,j})$ telescopes to $t_{c_i^jb_O}^{-1}c_i^jt_{b_O}$, and therefore
+\begin{equation}\label{theta}
+\theta(u_e)=k_e\quad\text{for every edge and every closing edge }e.
+\end{equation}
+
+Let $\tg=\tilde u_1\cdots\tilde u_n$, where $\tilde u_s=u_{(p_s,i)}$ if $a_s=c_i$, and $\tilde u_s=u_{(p_{s-1},i)}^{-1}$ if $a_s=c_i^{-1}$. The pairs that occur here are edges or closing edges. By \eqref{theta} we have $\theta(\tilde u_s)=t_{p_{s-1}}^{-1}a_st_{p_s}$ in both cases. Hence $\theta(\tg)=t_{p_0}^{-1}g\,t_{p_n}=g$.
+
+Finally, let $T$ be the set of all $t_q^{-1}t_{q'}$ with $q\neq q'$ in $S$. It is finite, and it is disjoint from $K$ since $t_qq_0=q\ne q'=t_{q'}q_0$.
+
+\subsection{Extending homomorphisms}
+Let $H$ be a subgroup of $G$ with $K\subseteq H$ and $H\cap T=\emptyset$, and let $\varphi\colon J\to Q$ be a homomorphism. We consider the action of $G$ on $\Omega=G/H$. For $q\in S$ let $\omega_q=t_qH\in\Omega$. Since $H\cap T=\emptyset$, the map $q\mapsto\omega_q$ is injective on $S$. If $q$ and $c_iq$ lie in $S$, then $t_{c_iq}^{-1}c_it_q\in K\subseteq H$, and so
+\begin{equation}\label{omega}
+c_i\,\omega_q=\omega_{c_iq}.
+\end{equation}
+
+We define labels $\ell_i\colon\Omega\to Q$ for $i\in I$ by $\ell_i(\omega_q)=\varphi(u_{(q,i)})$ for $q\in S$ and $\ell_i(\omega)=1$ for all other $\omega$. Let $\sigma_i$ be the permutation
+\[
+\sigma_i(\omega,h)=(c_i\,\omega,\ \ell_i(\omega)h)
+\]
+of $\Omega\times Q$. For $j\ge0$ we have $\sigma_i^j(\omega,h)=(c_i^j\omega,\gamma_j(\omega)h)$ with $\gamma_j(\omega)=\ell_i(c_i^{j-1}\omega)\cdots\ell_i(c_i\omega)\ell_i(\omega)$ and $\gamma_0(\omega)=1$.
+
+\begin{lemma}
+If $m_i$ is finite, then $\sigma_i^{m_i}=1$.
+\end{lemma}
+\begin{proof}
+We have to show that $\gamma_{m_i}(\omega)=1$ for all $\omega\in\Omega$. Suppose first that the $\gen{c_i}$-orbit of $\omega$ contains no $\omega_q$ for which $q$ lies in a retained orbit of type $i$. Then $\ell_i=1$ on this orbit, since $u_{(q,i)}=1$ for all other $q\in S$. Hence $\gamma_{m_i}(\omega)=1$.
+
+Otherwise the orbit contains $\omega_{b_O}$ for a retained orbit $O$ of type $i$, by \eqref{omega}. Since $c_i^{m_i}=1$, we have $\gamma_{m_i}(c_i^j\omega)=\gamma_j(\omega)\gamma_{m_i}(\omega)\gamma_j(\omega)^{-1}$ for $j\ge0$, so the elements $\gamma_{m_i}(\omega)$ for $\omega$ in one $\gen{c_i}$-orbit are conjugate in $Q$. So we may assume that $\omega=\omega_{b_O}$. By \eqref{omega} we have $c_i^j\omega=\omega_{c_i^jb_O}$ for all $j\geq0$, and therefore $\gamma_j(\omega)=\varphi(\pi_{O,j})$ for $0\le j<d_O$. With the closing edge we get
+\begin{equation}\label{around}
+\gamma_{d_O}(\omega_{b_O})=\varphi\bigl(\tilde z_O\,\pi_{O,d_O-1}^{-1}\bigr)\,\varphi(\pi_{O,d_O-1})=\varphi(\tilde z_O).
+\end{equation}
+Since $c_i^{d_O}\omega=\omega$, it follows that $\gamma_{m_i}(\omega)=\varphi(\tilde z_O)^{m_i/d_O}=1$.
+\end{proof}
+
+By the lemma and the universal property of the free product, there is an action $\Phi$ of $G$ on $\Omega\times Q$ in which $c_i$ acts as $\sigma_i$ for all $i$. It commutes with the action of $Q$ on the second factor by multiplication from the right, and it lifts the action of $G$ on $\Omega$. So for $x\in G$ there is a map $\gamma_x\colon\Omega\to Q$ with $\Phi(x)(\omega,h)=(x\omega,\gamma_x(\omega)h)$, and $\gamma_{xy}(\omega)=\gamma_x(y\omega)\gamma_y(\omega)$. Let $\omega_0=H\in\Omega$. Since $H$ fixes $\omega_0$, the map
+\[
+\lambda\colon H\to Q,\qquad\lambda(x)=\gamma_x(\omega_0)
+\]
+is a homomorphism.
+
+It remains to show that $\lambda\circ\theta=\varphi$. First we claim that
+\begin{equation}\label{tree}
+\Phi(t_q)(\omega_0,1)=(\omega_q,1)\quad\text{for all }q\in S.
+\end{equation}
+We use induction along the tree. If $e=(q,i)$ is an edge of the tree, then $k_e=1$, so the factor $\gen{k_e}$ of $J$ is trivial and $u_e=1$. Hence $\sigma_i(\omega_q,1)=(\omega_{c_iq},1)$, and \eqref{tree} holds for one end of $e$ if it holds for the other.
+
+Let $e=(q,i)$ be an edge. By \eqref{tree} and \eqref{omega}, $\Phi(c_it_q)(\omega_0,1)=(\omega_{c_iq},\varphi(u_e))$. Since $\Phi$ commutes with the right action of $Q$, \eqref{tree} also shows that $\Phi(t_{c_iq})^{-1}$ maps $(\omega_{c_iq},\varphi(u_e))$ to $(\omega_0,\varphi(u_e))$. So $\Phi(k_e)(\omega_0,1)=(\omega_0,\varphi(u_e))$. This means that $\lambda(k_e)=\varphi(u_e)$. In the same way, \eqref{around} and \eqref{tree} give $\lambda(z_O)=\varphi(\tilde z_O)$ for every retained orbit $O$. So $\lambda\circ\theta$ and $\varphi$ agree on a generator of each factor of $J$, and hence they are equal. This completes the proof of Proposition~\ref{reduction}.
+
+\section{Proof of the main theorem}\label{sec:proof}
+
+Let $G$ be a free product of cyclic groups, and let $g\in G$ be a commutator in every finite quotient of $G$. Let $\mathcal N$ be the set of normal subgroups of finite index in $G$.
+
+\subsection*{Compatible solutions}
+For $N\in\mathcal N$, the set of pairs $(x,y)\in(G/N)^2$ with $gN=[x,y]$ is finite and not empty. If $N\subseteq M$, then the projection $G/N\to G/M$ maps solutions for $N$ to solutions for $M$. Since $\mathcal N$ is closed under finite intersections, these sets form an inverse system of non-empty finite sets over a directed set. The product of these finite sets is compact, and each compatibility condition defines a closed subset. Any finite collection of compatibility conditions can be satisfied by projecting a solution for the intersection of the subgroups that occur in them. So the limit is not empty, and there are elements $x_N,y_N\in G$ for $N\in\mathcal N$ such that $gN=[x_N,y_N]N$ for all $N$, and such that $x_NM=x_MM$ and $y_NM=y_MM$ whenever $N\subseteq M$.
+
+Let $H_N$ be the preimage in $G$ of the subgroup of $G/N$ generated by $x_NN$ and $y_NN$. Then $N\subseteq H_N$ and $g\in H_N$, and $H_N\subseteq H_M$ if $N\subseteq M$. Let $K=\bigcap_{N\in\mathcal N}H_N$. Then $g\in K$.
+
+\subsection*{Passage to $J$}
+Let $J$, $\theta$, $\tg$ and $T$ be as in Proposition~\ref{reduction} for this $K$ and $g$. We claim that $\tg$ is a generating commutator in every finite quotient of $J$.
+
+Every element of the finite set $T$ lies outside $K$, and so outside $H_N$ for some $N\in\mathcal N$. Let $N_0$ be the intersection of finitely many such subgroups $N$, one for each element of $T$, with $N_0=G$ if $T$ is empty. Then $H_{N_0}\cap T=\emptyset$. Let $\varphi\colon J\to Q$ be the projection to a finite quotient of $J$. By Proposition~\ref{reduction} there is a homomorphism $\lambda\colon H_{N_0}\to Q$ with $\lambda\circ\theta=\varphi$. The kernel of $\lambda$ has finite index in $H_{N_0}$, and hence in $G$. Let $N$ be the intersection of $N_0$ with the normal core of $\ker\lambda$ in $G$, that is, with the intersection of all conjugates of $\ker\lambda$. The normal core has finite index in $G$, since $\ker\lambda$ does. Then $N\in\mathcal N$, $N\subseteq N_0$ and $N\subseteq\ker\lambda$. Hence $H_N\subseteq H_{N_0}$. Let $X=\lambda(x_N)$ and $Y=\lambda(y_N)$.
+
+Since $g\in[x_N,y_N]N$ and $N\subseteq\ker\lambda$, we have
+\[
+\varphi(\tg)=\lambda(\theta(\tg))=\lambda(g)=[X,Y].
+\]
+Every element of $H_N$ is the product of an element of $\gen{x_N,y_N}$ and an element of $N$, so $\lambda(H_N)=\gen{X,Y}$. On the other hand, $\theta(J)\subseteq K\subseteq H_N$, and so $\lambda(H_N)$ contains $\lambda(\theta(J))=\varphi(J)=Q$. Hence $\gen{X,Y}=Q$, which proves the claim.
+
+\subsection*{Conclusion}
+By Proposition~\ref{finite} there are $x,y\in J$ with $\tg=[x,y]$. Therefore $g=\theta(\tg)=[\theta(x),\theta(y)]$ is a commutator in $G$. This proves Theorem~\ref{main}.\qed
+
+\section{The formal statement}\label{sec:lean}
+
+The formal proof is written in Lean~4 and uses the library mathlib. The main theorem and the one definition of ours that it uses read as follows.
+\begin{Verbatim}[fontsize=\small]
+def IsCommutatorInEveryFiniteQuotient {G : Type*} [Group G] (g : G) : Prop :=
+  ∀ (N : Subgroup G) [N.Normal] [N.FiniteIndex], ∃ x y : G ⧸ N, (g : G ⧸ N) = ⁅x, y⁆
+
+theorem commutator_of_commutator_in_every_finite_quotient
+    {ι : Type*} (C : ι → Type*) [∀ i, Group (C i)] [∀ i, IsCyclic (C i)]
+    (g : Monoid.CoprodI C) (h : IsCommutatorInEveryFiniteQuotient g) :
+    ∃ x y : Monoid.CoprodI C, g = ⁅x, y⁆
+\end{Verbatim}
+Here \lean{Monoid.CoprodI C} is mathlib's free product of the groups \lean{C i}. The index type \lean{ι} is arbitrary, and the predicate \lean{IsCyclic} includes finite, infinite and trivial cyclic groups. The notation \lean{⁅x, y⁆} stands for $xyx^{-1}y^{-1}$. Up to isomorphism, every finite quotient of $G$ is of the form $G/N$ for a normal subgroup $N$ of finite index. The formal theorem has no hypotheses besides those of Theorem~\ref{main}, and the proof uses only the standard axioms of Lean (\lean{propext}, \lean{Classical.choice} and \lean{Quot.sound}).
+
+The formal names of the main intermediate results are
+\begin{center}
+\begin{tabular}{ll}
+Theorem~\ref{ranktwo} & \lean{isConj\_commutator\_zpow\_of\_generating}\\
+Lemma~\ref{trace} & \lean{trace\_commutator\_eq\_two\_iff\_common\_eigenvector}\\
+Lemma~\ref{two} & \lean{MeiriCommutators.card\_le\_two}\\
+Proposition~\ref{finite} & \lean{MeiriCommutators.commutator\_of\_generating}\\
+Proposition~\ref{reduction} & \lean{MeiriCommutators.Piece.exists\_reduction}
+\end{tabular}
+\end{center}
+
+\begin{thebibliography}{9}
+\bibitem{Banff} A.~Auel (ed.), \emph{Open problem session: arithmetic aspects of algebraic groups}, Banff International Research Station, June 2022, \url{https://math.dartmouth.edu/~auel/papers/docs/Banff_2022_arithmetic_groups_problem_session.pdf}.
+\bibitem{GMS} A.~Ghosh, C.~Meiri and P.~Sarnak, \emph{Commutators in $\SL$ and Markoff surfaces I}, New Zealand J. Math. \textbf{52} (2021), 773--819, \href{https://arxiv.org/abs/2110.11030}{arXiv:2110.11030}.
+\bibitem{ICMAT} \emph{Problem list of the workshop ``Profinite Rigidity''}, ICMAT, Madrid, 2023, \url{https://www.icmat.es/RT/2023/GGTLDGT/week_3_problem_list.pdf}.
+\bibitem{Khe} A.~Khelif, \emph{Finite approximation and commutators in free groups}, J. Algebra \textbf{281} (2004), 407--412.
+\bibitem{Wu} J.~Wu, \emph{Failure of the congruence Hasse principle for commutators in orientable surface groups}, preprint, 2026, \href{https://arxiv.org/abs/2610.36497}{arXiv:2610.36497}.
+\end{thebibliography}
+\end{document}

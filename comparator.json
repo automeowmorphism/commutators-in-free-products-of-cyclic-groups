@@ -1,0 +1,7 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "MeiriCommutators.Statements",
+  "theorem_names": ["commutator_of_commutator_in_every_finite_quotient"],
+  "definition_names": [],
+  "permitted_axioms": ["propext", "Quot.sound", "Classical.choice"]
+}
