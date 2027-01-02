@@ -1,6 +1,6 @@
 # Commutators in free products of cyclic groups
 
-[Paper](paper.pdf) · [Lean statement](Challenge.lean) · [Lean proof](MeiriCommutators)
+[Hexagon publication](https://hexagonmath.org/2701.00956) · [Paper](paper.pdf) · [Lean statement](Challenge.lean) · [Lean proof](MeiriCommutators)
 
 > This is an experiment with AI, mostly for learning. AI wrote the statements and proofs.
 
